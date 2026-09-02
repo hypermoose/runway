@@ -34,9 +34,22 @@ const state = {
   lastManual: 0,
 }
 
-const CLAUDE_ACCENT = "#d97757"
-const CODEX_ACCENT = "#74aa9c"
-const OLLAMA_ACCENT = "#64748b"
+const ACCENTS = {
+  dark: {
+    claude: "#ff8a65",
+    codex: "#5eead4",
+    ollama: "#60a5fa",
+  },
+  light: {
+    claude: "#b93815",
+    codex: "#087f6d",
+    ollama: "#1d4ed8",
+  },
+} as const
+
+function activeAccents() {
+  return ACCENTS[activeTheme().mode]
+}
 
 const renderer = await createCliRenderer({ exitOnCtrlC: true, targetFps: 10 })
 
@@ -44,6 +57,7 @@ const renderer = await createCliRenderer({ exitOnCtrlC: true, targetFps: 10 })
 // the OS appearance. We briefly wait for detection so the first frame already
 // uses the right theme; if the terminal doesn't answer, we stay on dark.
 setTheme(renderer.themeMode ?? (await renderer.waitForThemeMode(200)))
+const initialAccents = activeAccents()
 
 const container = new BoxRenderable(renderer, {
   flexDirection: "column",
@@ -54,14 +68,14 @@ const container = new BoxRenderable(renderer, {
 const header = new ASCIIFontRenderable(renderer, {
   text: "Runway",
   font: "tiny",
-  color: [CLAUDE_ACCENT, CODEX_ACCENT, OLLAMA_ACCENT],
+  color: [initialAccents.claude, initialAccents.codex, initialAccents.ollama],
 })
 const claudeBox = new BoxRenderable(renderer, {
   border: true,
   borderStyle: "rounded",
   borderColor: activeTheme().border,
   title: ` ✳ ${CLAUDE_TITLE} `,
-  titleColor: CLAUDE_ACCENT,
+  titleColor: initialAccents.claude,
   paddingX: 1,
   flexDirection: "column",
   width: "100%",
@@ -71,7 +85,7 @@ const codexBox = new BoxRenderable(renderer, {
   borderStyle: "rounded",
   borderColor: activeTheme().border,
   title: ` ⬡ ${CODEX_TITLE} `,
-  titleColor: CODEX_ACCENT,
+  titleColor: initialAccents.codex,
   paddingX: 1,
   flexDirection: "column",
   width: "100%",
@@ -81,7 +95,7 @@ const ollamaBox = new BoxRenderable(renderer, {
   borderStyle: "rounded",
   borderColor: activeTheme().border,
   title: ` ◆ ${OLLAMA_TITLE} `,
-  titleColor: OLLAMA_ACCENT,
+  titleColor: initialAccents.ollama,
   paddingX: 1,
   flexDirection: "column",
   width: "100%",
@@ -130,15 +144,16 @@ function draw() {
   // `text` carries an explicit fg: keybind letters use `bold` alone, and
   // OpenTUI's default foreground is white — invisible on a light terminal.
   const { label, text } = activeTheme()
-  syncPanel(claudeBox, panelLines(state.claude, now, CLAUDE_ACCENT))
-  syncPanel(codexBox, panelLines(state.codex, now, CODEX_ACCENT))
-  syncPanel(ollamaBox, panelLines(state.ollama, now, OLLAMA_ACCENT))
+  const accents = activeAccents()
+  syncPanel(claudeBox, panelLines(state.claude, now, accents.claude))
+  syncPanel(codexBox, panelLines(state.codex, now, accents.codex))
+  syncPanel(ollamaBox, panelLines(state.ollama, now, accents.ollama))
   claudeBox.bottomTitle = state.claude.staleNote ? ` ⚠ ${state.claude.staleNote} `.slice(0, 58) : undefined
   codexBox.bottomTitle = state.codex.staleNote ? ` ⚠ ${state.codex.staleNote} `.slice(0, 58) : undefined
   ollamaBox.bottomTitle = state.ollama.staleNote ? ` ⚠ ${state.ollama.staleNote} `.slice(0, 58) : undefined
   const updated = state.lastUpdated ? fmtAgo(state.lastUpdated, now) : "—"
   const status = state.fetching
-    ? fg(CODEX_ACCENT)(` ${SPINNER[Math.floor(now / 250) % SPINNER.length]} updating`)
+    ? fg(accents.codex)(` ${SPINNER[Math.floor(now / 250) % SPINNER.length]} updating`)
     : label(` · ${updated}`)
   footer.content = t` ${bold(text("r"))} ${label("refresh")} ${label("·")} ${bold(text("q"))} ${label("quit")}${status}`
 }
@@ -149,9 +164,14 @@ function draw() {
 function applyThemeMode(mode: ThemeMode) {
   if (!setTheme(mode)) return
   const { border } = activeTheme()
+  const accents = activeAccents()
   claudeBox.borderColor = border
   codexBox.borderColor = border
   ollamaBox.borderColor = border
+  claudeBox.titleColor = accents.claude
+  codexBox.titleColor = accents.codex
+  ollamaBox.titleColor = accents.ollama
+  header.color = [accents.claude, accents.codex, accents.ollama]
   draw()
 }
 renderer.on("theme_mode", applyThemeMode)

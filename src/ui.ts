@@ -57,7 +57,7 @@ export function rowText(row: UsageRow, now: number, accent: string): StyledText 
   const label = row.label.padEnd(LABEL_WIDTH).slice(0, LABEL_WIDTH)
   if (row.pct === null) {
     const expiration = row.expiresAt === undefined ? "" : ` · next expires in ${fmtCountdown(row.expiresAt, now)}`
-    return t`${theme.label(label)} ${theme.text(`${row.detail ?? ""}${expiration}`)}`
+    return t`${fg(accent)(label)} ${theme.text(`${row.detail ?? ""}${expiration}`)}`
   }
   const { fill, track } = bar(row.pct)
   const right = row.resetsAt
@@ -65,7 +65,7 @@ export function rowText(row: UsageRow, now: number, accent: string): StyledText 
     : row.detail
       ? `  ${row.detail}`
       : ""
-  return t`${theme.label(label)} ${fg(accent)(fill)}${theme.track(track)} ${pctChunk(row.pct)} ${paceChunk(row, now)}${theme.label(right)}`
+  return t`${fg(accent)(label)} ${fg(accent)(fill)}${theme.track(track)} ${pctChunk(row.pct)} ${paceChunk(row, now)}${fg(accent)(right)}`
 }
 
 export function noteText(note: string): StyledText {
