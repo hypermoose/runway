@@ -1,4 +1,5 @@
 import type { PanelData, UsageRow } from "../types"
+import { fetchOllamaPortal } from "./ollama-portal"
 
 export const OLLAMA_TITLE = "Ollama Cloud"
 
@@ -46,13 +47,17 @@ function usageRow(label: string, window: any, windowMs?: number): UsageRow | nul
 }
 
 export async function fetchOllama(): Promise<PanelData> {
+  if (process.env.OLLAMA_SOURCE !== "api") return fetchOllamaPortal()
   const title = OLLAMA_TITLE
   const key = apiKey()
   if (!key) return { title, rows: [], note: "No key: set OLLAMA_API_KEY" }
 
   let response: Response
   try {
-    response = await fetch(USAGE_URL, { headers: { Authorization: `Bearer ${key}` } })
+    response = await fetch(USAGE_URL, {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(15_000),
+    })
   } catch {
     return { title, rows: [], note: "No connection to ollama.com" }
   }
@@ -65,6 +70,19 @@ export async function fetchOllama(): Promise<PanelData> {
   const data = await response.json().catch(() => null)
   const limits = data?.limits
   if (!limits || typeof limits !== "object") {
+    // The current API may return activity history instead of quota windows.
+    // Request counts cannot be converted into quota percentages.
+    const count = data?.totals?.request_count
+    if (Array.isArray(data?.buckets) && Number.isSafeInteger(count) && count >= 0) {
+      const range = typeof data.range === "string" && /^\d+[dhwmy]$/.test(data.range) ? ` (${data.range})` : ""
+      return {
+        title,
+        rows: [
+          { label: `Requests${range}`, pct: null, detail: String(count) },
+          { label: "Quota", pct: null, detail: "Not provided by API" },
+        ],
+      }
+    }
     return { title, rows: [], note: "The endpoint returned no usage limits" }
   }
 

@@ -3,18 +3,48 @@ import { fetchOllama } from "./ollama"
 
 const originalFetch = globalThis.fetch
 const originalKey = process.env.OLLAMA_API_KEY
+const originalSource = process.env.OLLAMA_SOURCE
 
 beforeEach(() => {
+  process.env.OLLAMA_SOURCE = "api"
   delete process.env.OLLAMA_API_KEY
 })
 
 afterEach(() => {
+  if (originalSource === undefined) delete process.env.OLLAMA_SOURCE
+  else process.env.OLLAMA_SOURCE = originalSource
   globalThis.fetch = originalFetch
   if (originalKey === undefined) delete process.env.OLLAMA_API_KEY
   else process.env.OLLAMA_API_KEY = originalKey
 })
 
 describe("fetchOllama", () => {
+  test("shows activity-only responses without inventing quota percentages", async () => {
+    process.env.OLLAMA_API_KEY = "ollama-key"
+    globalThis.fetch = (async () => Response.json({
+      range: "7d", scope: "self", granularity: "day",
+      totals: { request_count: 2271 },
+      buckets: [{ from: "2026-10-07T00:00:00Z", request_count: 96 }],
+    })) as unknown as typeof fetch
+    expect(await fetchOllama()).toEqual({
+      title: "Ollama Cloud",
+      rows: [
+        { label: "Requests (7d)", pct: null, detail: "2271" },
+        { label: "Quota", pct: null, detail: "Not provided by API" },
+      ],
+    })
+  })
+
+  test("accepts zero requests but rejects malformed activity counts", async () => {
+    process.env.OLLAMA_API_KEY = "ollama-key"
+    for (const count of [0, -1, "2271", null, 1.5]) {
+      globalThis.fetch = (async () => Response.json({ totals: { request_count: count }, buckets: [] })) as unknown as typeof fetch
+      const result = await fetchOllama()
+      if (count === 0) expect(result.rows[0]).toEqual({ label: "Requests", pct: null, detail: "0" })
+      else expect(result.note).toBe("The endpoint returned no usage limits")
+    }
+  })
+
   test("fetches session and weekly limits with the Ollama API key", async () => {
     process.env.OLLAMA_API_KEY = "ollama-key"
     let requestUrl = ""
