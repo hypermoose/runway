@@ -2,7 +2,7 @@ import { homedir } from "node:os"
 import { join } from "node:path"
 import type { PanelData, UsageRow } from "../types"
 
-export const CLAUDE_TITLE = "Claude Max"
+export const CLAUDE_TITLE = "Claude"
 
 const USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
 const KEYCHAIN_SERVICE = "Claude Code-credentials"
@@ -46,22 +46,26 @@ async function readCredentialsFile(): Promise<string | null> {
   }
 }
 
-async function getToken(): Promise<string | null> {
-  if (process.env.CLAUDE_CODE_OAUTH_TOKEN) return process.env.CLAUDE_CODE_OAUTH_TOKEN
+async function getCredentials(): Promise<{ token?: string, title: string }> {
+  if (process.env.CLAUDE_CODE_OAUTH_TOKEN) return { token: process.env.CLAUDE_CODE_OAUTH_TOKEN, title: CLAUDE_TITLE }
   const raw = (await readKeychain()) ?? (await readCredentialsFile())
-  if (!raw) return null
+  if (!raw) return { title: CLAUDE_TITLE }
   try {
-    return JSON.parse(raw)?.claudeAiOauth?.accessToken ?? null
+    const oauth = JSON.parse(raw)?.claudeAiOauth
+    const plan = oauth?.subscriptionType
+    const title = typeof plan === "string" && /^(pro|max|team|enterprise|ultra)$/i.test(plan)
+      ? `Claude ${plan[0].toUpperCase()}${plan.slice(1).toLowerCase()}`
+      : CLAUDE_TITLE
+    return { token: oauth?.accessToken, title }
   } catch {
-    return null
+    return { title: CLAUDE_TITLE }
   }
 }
 
 const centsToUsd = (cents: number) => `$${(cents / 100).toFixed(2)}`
 
 export async function fetchClaude(): Promise<PanelData> {
-  const title = CLAUDE_TITLE
-  const token = await getToken()
+  const { token, title } = await getCredentials()
   if (!token) return { title, rows: [], note: "No credentials: sign in to Claude Code" }
 
   let res: Response

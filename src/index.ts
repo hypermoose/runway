@@ -145,6 +145,7 @@ function draw() {
   // OpenTUI's default foreground is white — invisible on a light terminal.
   const { label, text } = activeTheme()
   const accents = activeAccents()
+  claudeBox.title = ` ✳ ${state.claude.data.title} `
   syncPanel(claudeBox, panelLines(state.claude, now, accents.claude))
   syncPanel(codexBox, panelLines(state.codex, now, accents.codex))
   syncPanel(ollamaBox, panelLines(state.ollama, now, accents.ollama))
